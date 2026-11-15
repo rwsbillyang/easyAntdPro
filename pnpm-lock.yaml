@@ -11,34 +11,16 @@ importers:
 
   .:
     dependencies:
+      '@rwsbillyang/usecache':
+        specifier: link:../usecache
+        version: link:../usecache
+    devDependencies:
       '@ant-design/icons':
         specifier: 6.3.4
         version: 6.3.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@ant-design/pro-components':
         specifier: ^3.1.15-9
         version: 3.1.15-9(antd@6.6.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@rwsbillyang/usecache':
-        specifier: link:../usecache
-        version: link:../usecache
-      antd:
-        specifier: ^6.6.3
-        version: 6.6.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      dayjs:
-        specifier: ^1.11.23
-        version: 1.11.23
-      react:
-        specifier: '>=18.0.0 || ^19.0.0'
-        version: 19.3.0
-      react-dom:
-        specifier: '>=18.0.0 || ^19.0.0'
-        version: 19.3.0(react@19.3.0)
-      react-router-dom:
-        specifier: ^7.18.3
-        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      use-bus:
-        specifier: ^2.5.2
-        version: 2.5.2(react@19.3.0)
-    devDependencies:
       '@microsoft/api-extractor':
         specifier: ^7
         version: 7.59.2(@types/node@24.13.6)
@@ -51,15 +33,33 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.2.0
         version: 5.2.0(supports-color@8.1.1)(vite@7.3.6(@types/node@24.13.6)(lightningcss@1.33.0))
+      antd:
+        specifier: ^6.6.3
+        version: 6.6.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      dayjs:
+        specifier: ^1.11.23
+        version: 1.11.23
       oxlint:
         specifier: ^1.79.0
         version: 1.85.0
+      react:
+        specifier: '>=18.0.0 || ^19.0.0'
+        version: 19.3.0
+      react-dom:
+        specifier: '>=18.0.0 || ^19.0.0'
+        version: 19.3.0(react@19.3.0)
+      react-router-dom:
+        specifier: ^7.18.3
+        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       typescript:
         specifier: ~6.0.2
         version: 6.0.3
       unplugin-dts:
         specifier: ^1
         version: 1.1.1(@microsoft/api-extractor@7.59.2(@types/node@24.13.6))(esbuild@0.28.2)(rolldown@1.2.10)(rollup@4.63.5)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.6(@types/node@24.13.6)(lightningcss@1.33.0))
+      use-bus:
+        specifier: ^2.5.2
+        version: 2.5.2(react@19.3.0)
       vite:
         specifier: ^7.1.5
         version: 7.3.6(@types/node@24.13.6)(lightningcss@1.33.0)
