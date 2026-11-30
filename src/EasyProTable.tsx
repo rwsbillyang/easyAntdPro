@@ -228,9 +228,11 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
   //if (EasyProConfig.EnableLog) console.log("isLoading=" + isLoading + ", current.query=" + JSON.stringify(current.query)+ ", list=" + JSON.stringify(list))
 
 
+  // title 是本组件自定义的弹窗标题，不能透传给 ProTable：antd Table 会把 title 当函数调用
+  //const { title: customTitle, ...proTableProps } = props
   // RouteContext 提供 title 等信息（改用 useContext，便于在组件顶层使用 useMemo）
   const routeContext = useContext(RouteContext) as RouteContextType
-  const title = routeContext?.title ? routeContext.title : ""
+  const formTitle = props.formTitle || routeContext?.title || props.name
 
   //操作列：仅依赖 props 与 title，使用 useMemo 避免每次渲染重建
   const actions = useMemo<ProColumns<T, ValueType>>(() => props.actions ? props.actions : {
@@ -239,11 +241,11 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
     dataIndex: 'actions',
     render: (text, row) => [
       //不存在saveApi，或 disableEdit返回true，则没编辑按钮
-      (!props.saveApi || (props.disableEdit && props.disableEdit(row))) ? undefined : <EditorHub title={title} tableProps={props} style='Link' isAdd={false} record={row} columns={props.columns} key="edit" />,
+      (!props.saveApi || (props.disableEdit && props.disableEdit(row))) ? undefined : <EditorHub formTitle={formTitle} tableProps={props} style='Link' isAdd={false} record={row} columns={props.columns} key="edit" />,
       //不存在delApi，或 disableDel返回true，则没删除按钮
       (!props.delApi || (props.disableDel && props.disableDel(row))) ? undefined : <a onClick={() => delOne(row, props.idKey, props.delApi, props.listApi, props.cacheKey)} key="delete">删除</a>,
     ].filter((e) => !!e)
-  }, [props.actions, props.saveApi, props.delApi, props.disableEdit, props.disableDel, props.idKey, props.listApi, props.cacheKey, props.columns, title])
+  }, [props.actions, props.saveApi, props.delApi, props.disableEdit, props.disableDel, props.idKey, props.listApi, props.cacheKey, props.columns, formTitle])
 
   //列：克隆 props.columns 避免直接修改父级传入的数组，并用 useMemo 缓存，避免重复计算
   const columns = useMemo(() => applyInitalQuery(actions, props, props.columns ? [...props.columns] : undefined, props.initialQuery),
@@ -261,7 +263,7 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
       onReset={searchReset}
       onSubmit={search}
       toolBarRender={props.toolBarRender ? props.toolBarRender : ((props.disableAdd || !props.saveApi) ? undefined : () => [
-        <EditorHub title={title} tableProps={props} style='Button' isAdd={true} record={props.initialValues} columns={props.columns} />
+        <EditorHub formTitle={formTitle} tableProps={props} style='Button' isAdd={true} record={props.initialValues} columns={props.columns} />
       ])}
       scroll={{ scrollToFirstRowOnChange: true }}
         //request?: ( params: U & {pageSize?: number; current?: number; keyword?: string;}, 
@@ -313,9 +315,9 @@ function EditorHub<T extends BaseRecord, Q extends BasePageQuery, ValueType = 't
         const state = { record: record, isAdd }
         if (style === 'Button') {
           //if(EasyProConfig.EnableLog)console.log("prepare jump goto newOne")
-          return <Button type="primary" onClick={() => { navigate(path, { state: state }) }} key="editLink">{isAdd ? '新建' : '修改'}</Button>
+          return <Button type="primary" onClick={() => { navigate(path, { state: state }) }} key="editLink">{isAdd ? '新增' : '修改'}</Button>
         } else {
-          return <Link to={path} state={state} key="editLink">{isAdd ? '新建' : '修改'}</Link>
+          return <Link to={path} state={state} key="editLink">{isAdd ? '新增' : '修改'}</Link>
         }
       }
     }
@@ -333,9 +335,15 @@ export function EasySchemaFormEditor<T extends BaseRecord, Q extends BasePageQue
   // const { message } = App.useApp();
   const layout = props.tableProps.layoutType || 'ModalForm'
   const columns = props.tableProps.formColumns || (props.columns? (props.columns as any) : undefined)
-
+  let formTitle = props.formTitle
+  if (props.isAdd === true) {
+    formTitle = '新增' + formTitle
+  } else if (props.isAdd === false) {
+    formTitle = '修改' + formTitle
+  }
+    
   return <BetaSchemaForm<T>
-    title={props.title}
+    title={formTitle}
     trigger={props.isAdd === true ? <Button type="primary"> <PlusOutlined />新增</Button> : <a>编辑</a>}
     layoutType={layout}
     initialValues={props.record}
@@ -354,6 +362,12 @@ export function EasySchemaFormEditor<T extends BaseRecord, Q extends BasePageQue
         )
     }}
     layout="horizontal"
+    modalProps={{
+      styles: {
+        header: { paddingBottom: 12 },
+        body: { paddingTop: 8 },
+      },
+    }}
   />
 
 }

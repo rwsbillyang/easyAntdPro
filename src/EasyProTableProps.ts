@@ -15,19 +15,27 @@ import { type BasePageQuery, StorageType, type BaseRecord, cachedFetchPromise } 
  */
 
 export interface EasyProTableProps<T extends BaseRecord, Q extends BasePageQuery, ValueType = 'text'> {
+  //list props
+  idKey: keyof T //primary key, _id for mongoDB doc, id for sql record
+  cacheKey?: string //不同的搜索条件initialQuery，应给出不同的缓存键值，如： appId+"/fan/"+scene，否则可能共用列表值
+  name: string //cacheKey 可能为空，而搜索条件依赖于cacheKey，当cacheKey为空时需要使用name区别
   initialQuery?: Q //列表初始查询条件
   listApi: string, //请求列表api，如'/api/oa/admin/list'
   needLoadMore?: boolean //默认为true，是否显示加载更多按钮 
   listTransform?: (list: T[], args?: any) => T[] //对列表数据进行变换 第二个参数是变换时所需附加参数
   listTransformArgs?: any //用于传递给listTransform的实参
+  lastIdFunc?: (T) => string //如果提供，将使用该函数从列表记录项中获取lastId
+
+  //列表中的操作
+  actions?: ProColumns<T, ValueType> //自定义操作Action
+  disableActions?: boolean //没有明确禁止，且有任意saveApi、delApi则添加actions。提供且为true，则明确要求关闭actions  
 
   delApi?: string, // 不提供则无删除按钮，删除Api， 如"/api/ad/admin/del" ，将自动再最后拼接id，最后拼接为："/api/ad/admin/del/{id}"
   disableDel?: (e: T) => boolean //提供了且返回true，则关闭该项删除功能
 
-  //没有明确禁止，且有任意saveApi、delApi则添加actions
-  actions?: ProColumns<T, ValueType> //自定义操作Action
-  disableActions?:  boolean //提供且为true，则明确要求关闭actions
 
+  //新增或编辑时用到的属性
+  formTitle?: string //仅用于新增/编辑弹窗标题，优先于路由配置中的名称；不会传给 ProTable（antd Table 的 title 必须是函数）
   initialValues?: Partial<T> //新增时的给定初始值，用于传递给EasySchemaFormEditor
   layoutType?: 'ModalForm' | 'DrawerForm'//editor中的layout类型，用于传递给EasySchemaFormEditor
   
@@ -38,19 +46,14 @@ export interface EasyProTableProps<T extends BaseRecord, Q extends BasePageQuery
   
   transformBeforeEdit?: (data?: Partial<T>) => Partial<T> | undefined//编辑某行数据时，编辑前对其进行变换。注意：未对table中的列表数据进行变换
   transformBeforeSave?: (data: T) => T | undefined //提提交保存前对提交的数据进行修改变换
-  idKey: keyof T //primary key, _id for mongoDB doc, id for sql record
-  cacheKey?: string //不同的搜索条件initialQuery，应给出不同的缓存键值，如： appId+"/fan/"+scene，否则可能共用列表值
-  name: string //cacheKey 可能为空，而搜索条件依赖于cacheKey，当cacheKey为空时需要使用name区别
-
+  
   formColumns?: ProFormColumnsType<T, ValueType>[] //特殊情形下，使用单独的配置
-
-  lastIdFunc?: (T) => string //如果提供，将使用该函数从列表记录项中获取lastId
 }
 
 
 
 export interface EditProps<T extends BaseRecord, Q extends BasePageQuery, ValueType='text'> {
-  title?:string,
+  formTitle?: string,//用于编辑时的对话框标题名称，EasyProTableProps.title优先于路由配置中的title
   tableProps: EasyProTableProps<T, Q, ValueType>,
   style: 'Button' | 'Link',
   isAdd: boolean,
