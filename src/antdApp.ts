@@ -43,6 +43,7 @@ export const getMessage = getMsg;
 
 // 统一的错误上报入口：通过 antd App 上下文的 message.error 提示错误。
 export function showError(e: unknown, fallback?: string): void {
+  console.error('[easy-antd-pro] 错误提示', e);
   getMessage().error(toErrMsg(e, fallback));
 }
 
