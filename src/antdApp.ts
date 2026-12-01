@@ -17,6 +17,8 @@ export function getAntdAppInstance(): AntdAppInstance | null {
   return instance;
 }
 
+export const getModal = () => getAntdAppInstance()?.modal ?? staticModal;
+
 /**
  * Render this component inside an antd <App> to capture the contextual
  * message/modal/notification instances into the module-level holder.

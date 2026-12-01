@@ -1,32 +1,20 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Button, Modal } from 'antd';
-import { PlusOutlined, ExclamationCircleFilled } from '@ant-design/icons';
+import { Button } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
 import { ProTable, type ProColumns, type ProTableProps } from '@ant-design/pro-components';
 import { RouteContext, type RouteContextType } from '@ant-design/pro-components';
 import { BetaSchemaForm, type ProFormInstance } from '@ant-design/pro-components';
 
-import useBus, { type EventAction, dispatch } from 'use-bus';
-
-import { Cache, type BasePageQuery, StorageType, CacheStorage, useCacheList, type BaseRecord, cachedFetch, cachedFetchPromise, ArrayUtil, TreeCache } from '@rwsbillyang/usecache';
+import { Cache, type BasePageQuery, StorageType, CacheStorage, type BaseRecord, ArrayUtil } from '@rwsbillyang/usecache';
 import { type EditProps, type EasyProTableProps } from './EasyProTableProps';
 import { EasyProConfig } from './EasyProConfig';
 import { LoadMore } from './LoadMore';
-import { getAntdAppInstance, getMessage, showError } from './antdApp';
+import { useEasyList } from './useEasyList';
+import { saveOne, delOne } from './EasyProSave';
 
-// Use the antd App context instance when available (antd v6), otherwise fall
-// back to the static functions so behaviour stays unchanged for older setups.
-const getModal = () => getAntdAppInstance()?.modal ?? Modal;
-
-export interface UpdateTreeNodeParams{
-  e: any
-  posPath: (string | number)[]
-  updateRelation: (parent: any, e: any, parents: any[]) => void
-  idKey: string
-  childrenFieldName: string 
-  debug: boolean
-}
+export type { UpdateTreeNodeParams } from './EasyListEvents';
 
 //给currentQuery中的初始值设置到columns中去，以让searchForm有正确的初始值
 //顺带添加一些actions操作
@@ -76,153 +64,53 @@ function applyInitalQuery<T extends BaseRecord, Q extends BasePageQuery = BasePa
  */
 export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = BasePageQuery, ValueType = 'text'>(props: EasyProTableProps<T, Q, ValueType> & Omit<ProTableProps<T, Q,  ValueType>, 'params' | 'request' | 'dataSource'>) => {
 
-  const { isLoading, isError, errMsg, loadMoreState, setQuery, refreshCount, setRefresh, list, setList, setUseCache, setIsLoadMore }
-    = useCacheList<T, Q>(props.listApi, props.cacheKey, props.initialQuery, props.needLoadMore === false ? false : true)
-
-  //从缓存中加载上一次搜索条件，搜索form能实时更新展示出来，通过formRef?.current?.setFieldsValue(current.query)来实现
+  //从缓存中加载上一次搜索条件，搜索form能实时更新展示出来
   const cachedQueryKey = (props.cacheKey || props.name) + "/cachedQuery"
-  const v = CacheStorage.getItem(cachedQueryKey, StorageType.OnlySessionStorage)
-  const currentQuery = v ? JSON.parse(v) : props.initialQuery
-  const { current } = useRef({ query: { ...currentQuery } as Q })
+  const cachedQueryStr = CacheStorage.getItem(cachedQueryKey, StorageType.OnlySessionStorage)
+  const initialQuery = useMemo(
+    () => (cachedQueryStr ? JSON.parse(cachedQueryStr) : props.initialQuery) as Q | undefined,
+    [cachedQueryStr, props.initialQuery],
+  )
 
-
-  // console.log("currentQuery=", currentQuery)
-  // console.log("current.query=", current.query)
-  
-  const dataSource = useMemo(() => props.listTransform ? props.listTransform(list, props.listTransformArgs) : list, [list, props.listTransform, props.listTransformArgs])
-  //console.log("props=", props)
-  //console.log("dataSource=", dataSource)
-
-  //从缓存中刷新
-  useBus('cacheUpdate-' + props.listApi, () => {
-    if (EasyProConfig.EnableLog) console.log("recv cacheUpdate notify, refresh=" + refreshCount)
-
-    if (props.cacheKey) setRefresh()
-  }, [refreshCount])
-
-  useBus('loadChildrenDone-' + props.listApi, () => {
-    if(props.cacheKey)  
-      CacheStorage.saveObject(props.cacheKey, list)
-    
-      setList([...list])
-  }, [list])
-
-  useBus((e: EventAction) => e.type.indexOf("refreshList") >= 0,
-    (e: EventAction) => {
-      const type = e.type.toLowerCase()
-      if (EasyProConfig.EnableLog) console.log("recv notify type=" + type)
-      const isTree = type.indexOf("tree") >= 0
-      let flag = false
-      if (isTree) {
-        const p = e.payload as UpdateTreeNodeParams
-        if (type.indexOf("add") >= 0) {
-          flag = TreeCache.onAddOneInTree(p.e, p.posPath, p.updateRelation, p.idKey, list,  p.childrenFieldName)
-        } else if (type.indexOf("edit") >= 0) {
-          flag = TreeCache.onEditOneInTree(p.e, p.posPath, p.idKey, list, p.childrenFieldName)
-        } else if (type.indexOf("del") >= 0) {
-          flag = TreeCache.onDelOneInTree(p.e, p.posPath, p.updateRelation, p.idKey, list,  p.childrenFieldName)
-        } else {
-          console.warn("not support EventAction.type=" + type)
-        }
-      } else {
-        if (type.indexOf("addoredit") >= 0) {
-          if (!Cache.onEditOneInList(e.e, "id", list))
-            Cache.onAddOneInList(e.e, list)
-          flag = true
-        } else if (type.indexOf("add") >= 0) {
-          Cache.onAddOneInList(e.e, list)
-          flag = true
-        } else if (type.indexOf("edit") >= 0) {
-          flag = Cache.onEditOneInList(e.e, "id", list)
-        } else if (type.indexOf("delbyid") >= 0) {
-          flag = Cache.onDelOneInList(e.id, "id", list)
-        } else if (type.indexOf("del") >= 0) {
-          flag = Cache.onDelOneInList(e.e, "id", list)
-        } else {
-          console.warn("not support EventAction.type=" + type)
-        }
-      }
-      if (flag) setList([...list])
-    }, [list])
-
-
-  const resetPagination = useCallback(() => {
-    const p = current.query?.pagination
-    //如果值有改变，则重置lastId
-    if (p) {
-      setIsLoadMore(false)
-      //修改搜索条件后，重置分页，从第一页开始
-      //如果指定了current，且大于0，则优先使用current进行分页
-      if (p.current) {
-        p.current = 1
-        p.lastId = undefined
-      } else {
-        p.lastId = undefined
-      }
-    }
-  }, [setIsLoadMore])
+  const {
+    list, dataSource, isLoading, isError, errMsg, loadMoreState,
+    currentQueryRef, setQuery, setUseCache, resetPagination, loadMore,
+  } = useEasyList<T, Q>({
+    listApi: props.listApi,
+    cacheKey: props.cacheKey,
+    initialQuery,
+    idKey: props.idKey,
+    needLoadMore: props.needLoadMore === false ? false : true,
+    listTransform: props.listTransform,
+    listTransformArgs: props.listTransformArgs,
+    lastIdFunc: props.lastIdFunc,
+  })
 
   const searchReset = useCallback(() => {
     Cache.evictCache(cachedQueryKey, StorageType.OnlySessionStorage)
 
     resetPagination()
     const q = { ...props.initialQuery } as Q
-    current.query = q
     if (EasyProConfig.EnableLog) console.log("after searchReset: " + JSON.stringify(q))
     setUseCache(false)
     setQuery(q)
-  }, [cachedQueryKey, props.initialQuery, resetPagination, setUseCache, setQuery])
-
-  //useBus('searchReset', searchReset)
+  }, [cachedQueryKey, props.initialQuery, resetPagination, setQuery, setUseCache])
 
   const search = useCallback((params: Q) => {
     if (EasyProConfig.EnableLog) console.log("search: " + JSON.stringify(params))
     resetPagination()
-    const q = { ...params, pagination: current.query?.pagination } as Q
-    current.query = q
+    const q = { ...params, pagination: currentQueryRef.current?.pagination } as Q
     CacheStorage.saveObject(cachedQueryKey, q, StorageType.OnlySessionStorage)
 
     setUseCache(false)
     setQuery(q)
-  }, [cachedQueryKey, resetPagination, setUseCache, setQuery])
-
-  //加载更多回调：依赖 list 以获取最后一条记录作为 lastId
-  const loadMore = useCallback(() => {
-    setUseCache(false)
-    setIsLoadMore(true)
-
-    const p = current.query?.pagination
-
-    //如果指定了current，且大于0，则优先使用current进行分页
-    if (p?.current) {
-      p.current += 1
-      p.lastId = undefined
-    } else {
-      //排序时，若指定了sortKey则使用指定的，否则默认使用_id
-     // const sortKey = (p?.sKey) ? p.sKey : (props.idKey || "_id")
-      const lastValue = props.lastIdFunc ? props.lastIdFunc(list[list.length - 1]) : list[list.length - 1][ p?.sKey || props.idKey ] + "" //转换为字符串
-      if (p)
-        p.lastId = lastValue
-      else {
-        if (current.query) {
-          current.query.pagination = { lastId: lastValue }
-        } else {
-          const q: BasePageQuery = { pagination: { lastId: lastValue } }
-          current.query = q as Q
-        }
-      }
-    }
-
-    setQuery(current.query)
-  }, [list, props.lastIdFunc, props.idKey, setUseCache, setIsLoadMore, setQuery])
-  //useBus('search', (e: EventAction)=>{(search(e.payload))})
+  }, [cachedQueryKey, currentQueryRef, resetPagination, setQuery, setUseCache])
 
   const formRef = useRef<ProFormInstance>(undefined)
   useEffect(() => {
-    //applyinitalQuery(props.columns, props.initialQuery)
-    formRef?.current?.setFieldsValue(current.query)//设置为上一次缓存的搜索form值
-    setQuery(current.query)
-  }, [])
+    formRef?.current?.setFieldsValue(currentQueryRef.current)//设置为上一次缓存的搜索form值
+    setQuery(currentQueryRef.current)
+  }, [currentQueryRef, setQuery])
 
 
   //if (EasyProConfig.EnableLog) console.log("isLoading=" + isLoading + ", current.query=" + JSON.stringify(current.query)+ ", list=" + JSON.stringify(list))
@@ -245,11 +133,11 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
       //不存在delApi，或 disableDel返回true，则没删除按钮
       (!props.delApi || (props.disableDel && props.disableDel(row))) ? undefined : <a onClick={() => delOne(row, props.idKey, props.delApi, props.listApi, props.cacheKey)} key="delete">删除</a>,
     ].filter((e) => !!e)
-  }, [props.actions, props.saveApi, props.delApi, props.disableEdit, props.disableDel, props.idKey, props.listApi, props.cacheKey, props.columns, formTitle])
+  }, [props, formTitle])
 
   //列：克隆 props.columns 避免直接修改父级传入的数组，并用 useMemo 缓存，避免重复计算
   const columns = useMemo(() => applyInitalQuery(actions, props, props.columns ? [...props.columns] : undefined, props.initialQuery),
-    [actions, props.saveApi, props.delApi, props.disableActions, props.columns, props.initialQuery])
+    [actions, props])
 
   return <div>
     <ProTable<T, Q, ValueType>
@@ -263,7 +151,7 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
       onReset={searchReset}
       onSubmit={search}
       toolBarRender={props.toolBarRender ? props.toolBarRender : ((props.disableAdd || !props.saveApi) ? undefined : () => [
-        <EditorHub formTitle={formTitle} tableProps={props} style='Button' isAdd={true} record={props.initialValues} columns={props.columns} />
+        <EditorHub formTitle={formTitle} tableProps={props} style='Button' isAdd={true} record={props.initialValues} columns={props.columns} key="addOne" />
       ])}
       scroll={{ scrollToFirstRowOnChange: true }}
         //request?: ( params: U & {pageSize?: number; current?: number; keyword?: string;}, 
@@ -372,159 +260,3 @@ export function EasySchemaFormEditor<T extends BaseRecord, Q extends BasePageQue
 
 }
 
-
-/**
- * 
- * @param values 需要保存的新值，将与旧值合并，因为编辑时并不是编辑全部信息，新值只有form中的信息
- * @param idKey 保存成功后的动作：更新缓存需要
- * @param oldValues 旧值，未被编辑的值将存在于旧值中
- * @param saveApi 必须提供，否则给出错误提示
- * @param transformBeforeSave 保存前对值进行变换
- * @param onSaveOK 保存成功后的动作，若不提供将使用缺省的更新缓存操作 参数data是保存后后端返回的更新的值，往往新增了id字段
- * @param isAdd 是否新增
- * @param listApi 保存成功后的动作 更新缓存后需决定向哪个列表发送消息
- * @param cacheKey 保存成功后的动作：更新缓存需要
- * 
- * @returns 
- */
-export function saveOne<T extends BaseRecord>(
-  values: T,
-  idKey: keyof T,
-  oldValues?: Partial<T>,
-  saveApi?: string,
-  transformBeforeSave?: (data: T) => T | undefined,
-  onSaveOK?: (data: T) => void, //若提供了onSaveOK，可不提供后面的信息（用于更新缓存）
-  isAdd?: boolean,
-  listApi?: string,
-  cacheKey?: string
-) {
-  if (!saveApi) {
-    console.warn("no saveApi")
-    //alert("no saveApi")
-    getMessage().error("not config saveApi")
-    return false
-  }
-
-  if (EasyProConfig.EnableLog) {
-    console.log("saveOne: oldValues=", oldValues)
-    console.log("saveOne:  values=", values)
-  }
-  const newValues: T = Object.assign({ ...oldValues }, values) //{ ...oldValues, ...values } //bugfix如果修改时去掉了某字段值，则values中为undfined，而合并后依旧是旧值，没有去掉 通过ProForm的omitNil={false} 禁止自动清空 null 和 undefined 的数据解决
-  if (EasyProConfig.EnableLog) {
-    //此处输出的newValues值是后续已经transform的，因为输出延迟，拿到的值已经被transform
-    console.log("after values merge oldValues, new values=", newValues)
-  }
-
-  const onOK = onSaveOK || ((data: T) => {
-    getMessage().success('保存成功');
-
-    //const EasyIdKey = idKey || UseCacheConfig.defaultIdentiyKey || "id"
-    if (cacheKey) {
-      if (isAdd === undefined) {//未定状态，如Rule的新增也可能是更新
-        if (!Cache.onEditOne(cacheKey, data, idKey)) {//未找到更新，则按新增处理
-          Cache.onAddOne(cacheKey, data)
-        }
-      } else if (isAdd) {
-        Cache.onAddOne(cacheKey, data)
-      } else {
-        Cache.onEditOne(cacheKey, data, idKey)
-      }
-      if (listApi) dispatch("cacheUpdate-" + listApi)
-    }else{
-      if (isAdd === undefined) {//未定状态，如Rule的新增也可能是更新
-        dispatch({ type: "refreshList-addOrEdit-" + listApi, e: data }) 
-      } else if (isAdd) {
-        dispatch({ type: "refreshList-add-" + listApi, e: data }) 
-      } else {
-        dispatch({ type: "refreshList-edit-" + listApi, e: data }) 
-      }
-    }
-    
-  })
-
-
-  const transformedData = transformBeforeSave ? transformBeforeSave(newValues) : newValues//提交数据前对数据进行变换
-  if(!transformedData){//返回undefined时，意味着转换校验有错误，不再进行下去
-    return false
-  }
-  // if (EasyProConfig.EnableLog) {
-  //   console.log("after transformed, values=", transformedData);
-  // }
-
-  cachedFetchPromise<T, T>(saveApi, 'POST', transformedData)//undefined, StorageType.OnlySessionStorage, undefined,undefined,false
-    .then((data) => {
-      if (data) {
-        onOK(data)
-      }
-      else { console.log("no data return after save") }
-      return new Promise((resolve) => { resolve(true) });
-    }).catch((err) => {
-      console.warn("some wrong occurs when saveOne: ", err)
-      showError(err, '保存失败')
-    })
-
-  return true;
-}
-
-/**
- * T 为待删除的object记录类型，R为后端delApi返回的结果类型
- * @param item 待删除项
- * @param idKey 更新缓存比较时，以哪个键为准
- * @param delApi 删除api, 将按`${delApi}/${id}`形式拼接，后端需支持，无需要自行拼接待删记录的id
- * @param listApi 消息通知更新哪个列表
-* @param cacheKey 删除项所对应缓存
- * @param onDelOk 自定义删除成功后的回调，自行更新缓存，若提供了onDelOk可不提供后面的缓存参数。
- * 不提供则使用参数listApi和cacheKey更新缓存 
- * @returns 
- */
-export function delOne<T extends object, R = number>(
-  item: T,
-  idKey: keyof T, 
-  delApi?: string,
-  listApi?: string,
-  cacheKey?: string,
-  onDelOk?: (resultFromRemoteDelApi: R) => void
-) {
-  if (!delApi) {
-    //alert("no delApi")
-    getMessage().error("not config delApi")
-    return
-  }
-
-  const id = item[idKey] as (string | number | undefined)//getValueByKey(item, idKey as string)
-  if (!id) {
-    //alert("no id")
-    getMessage().error("no id")
-    console.warn("no id when del, please set pageProps.key or UseCacheConfig.defaultIdentiyKey")
-    return
-  }
-  //result为delApi从后端返回的结果类型，多为number，即删除的数量
-  const onOK = (resultFromRemoteDelApi: R) => { 
-    if (onDelOk) onDelOk(resultFromRemoteDelApi)
-    else {
-      if (EasyProConfig.EnableLog) console.log("successfully del:" + id)
-      if (cacheKey) {
-        Cache.onDelOneById(cacheKey, idKey, id)
-        dispatch("cacheUpdate-" + listApi) //删除完毕，发送refreshList，告知ListView去更新
-      } else {
-        dispatch({ type: "refreshList-delById-" + listApi, id: id })
-      }
-
-      getMessage().success(resultFromRemoteDelApi + "条记录被删除")
-    }
-  }
-  getModal().confirm({
-    title: '确定要删除吗？',
-    icon: <ExclamationCircleFilled />,
-    content: '删除后不能恢复',
-    onOk: () => {
-      cachedFetch<R>({
-        url: `${delApi}/${id}` ,
-        method: "GET",
-        attachAuthHeader: true,
-        isShowLoading: true,
-        onOK: onOK
-      });
-    }
-  });
-}

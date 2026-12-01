@@ -331,6 +331,63 @@ export const rubleTableProps = {
 ```
 
 
+### 1.2.3. useEasyList / EasyProList
+
+`EasyProTable` shares its cached-list engine through `useEasyList`. Any list UI can
+use the same loading, pagination and auto-refresh behaviour:
+
+- `useEasyList`: headless hook, useful for menus, dropdowns and custom list UIs.
+- `EasyProList`: ready-to-use antd `Listy` with a customizable `itemRender`.
+- `saveOne` / `delOne` dispatch the generic `dispatchCacheRefresh` signal from
+  `@rwsbillyang/usecache` and keep the legacy `cacheUpdate-<listApi>` /
+  `refreshList-*` events for compatibility.
+
+If a changed list has the same `cacheKey` as the component, the patched cache is
+reloaded locally. Otherwise the component reloads from the remote API, which makes
+multiple derived lists (for example "recent 10" and "all projects") stay in sync.
+
+> `cacheKey` should identify a query result, not only an entity type. Use keys like
+> `project:recent:${tenantId}` and `project:all:${tenantId}` instead of sharing one key.
+
+```typescript
+const recentQuery = {
+  tenantId,
+  pagination: { pageSize: 10, sKey: 'updatedAt', sort: -1, sKeyType: 'TypeNumber' },
+}
+
+<EasyProList<Project>
+  listApi={BaseApi('list', ProjectKey)}
+  cacheKey={`project:recent:${tenantId}`}
+  initialQuery={recentQuery}
+  idKey="id"
+  needLoadMore={false}
+  itemRender={(project) => (
+    <div>
+      <Typography.Link>{project.name}</Typography.Link>
+      <div>{project.owner}</div>
+    </div>
+  )}
+/>
+```
+
+`EasyProList` forwards `Listy` props such as `virtual`, `height`, `sticky`,
+`classNames`, `styles` and `onScroll`.
+
+Using the hook directly:
+
+```typescript
+const { dataSource, loading, loadMore } = useEasyList<Project>({
+  listApi,
+  cacheKey: `project:recent:${tenantId}`,
+  initialQuery: recentQuery,
+  idKey: 'id',
+  needLoadMore: false,
+})
+```
+
+Set `autoRefresh={false}` when a list should not react to save/delete events.
+
+
 ## 1.3. EasyProLayout
 
 A ProLayout based on react-router-dom for navigatiron.
