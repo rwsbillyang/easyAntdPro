@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Button } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Button, Dropdown } from 'antd';
+import { EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
 import { ProTable, type ProColumns, type ProTableProps } from '@ant-design/pro-components';
 import { RouteContext, type RouteContextType } from '@ant-design/pro-components';
 import { BetaSchemaForm, type ProFormInstance } from '@ant-design/pro-components';
@@ -126,12 +126,33 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
     title: '操作',
     valueType: 'option',
     dataIndex: 'actions',
-    render: (text, row) => [
+    render: (text, row) => {
       //不存在saveApi，或 disableEdit返回true，则没编辑按钮
-      (!props.saveApi || (props.disableEdit && props.disableEdit(row))) ? undefined : <EditorHub formTitle={formTitle} tableProps={props} style='Link' isAdd={false} record={row} columns={props.columns} key="edit" />,
-      //不存在delApi，或 disableDel返回true，则没删除按钮
-      (!props.delApi || (props.disableDel && props.disableDel(row))) ? undefined : <a onClick={() => delOne(row, props.idKey, props.delApi, props.listApi, props.cacheKey)} key="delete">删除</a>,
-    ].filter((e) => !!e)
+      const editAction = (!props.saveApi || (props.disableEdit && props.disableEdit(row)))
+        ? undefined
+        : <EditorHub formTitle={formTitle} tableProps={props} style='Link' isAdd={false} record={row} columns={props.columns} key="edit" />
+
+      //删除属于低频危险操作，折叠到“更多”下拉菜单中，点击后才展示
+      const deleteAction = (!props.delApi || (props.disableDel && props.disableDel(row)))
+        ? undefined
+        : <Dropdown
+            key="more"
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [{
+                key: 'delete',
+                danger: true,
+                label: '删除',
+                onClick: () => delOne(row, props.idKey, props.delApi, props.listApi, props.cacheKey),
+              }],
+            }}
+          >
+            <Button type="text" size="small" icon={<EllipsisOutlined />} aria-label="更多操作" />
+          </Dropdown>
+
+      return [editAction, deleteAction].filter((e) => !!e)
+    }
   }, [props, formTitle])
 
   //列：克隆 props.columns 避免直接修改父级传入的数组，并用 useMemo 缓存，避免重复计算
@@ -141,6 +162,12 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
   return <div>
     <ProTable<T, Q, ValueType>
       {...props}
+      options={props.options === false ? false : {
+        density: true,
+        setting: true,
+        ...(props.options || {}),
+        reload: false,
+      }}
       loading={isLoading}
       columns={columns}
       formRef={formRef} // 赋值ref
