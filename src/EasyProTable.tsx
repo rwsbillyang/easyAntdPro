@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button, Dropdown } from 'antd';
@@ -151,7 +151,9 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
             <Button type="text" size="small" icon={<EllipsisOutlined />} aria-label="更多操作" />
           </Dropdown>
 
-      return [editAction, deleteAction].filter((e) => !!e)
+      const extra = props.extraActions?.(row)
+      const extraItems: ReactNode[] = Array.isArray(extra) ? extra : extra ? [extra] : []
+      return [editAction, ...extraItems, deleteAction].filter((e) => !!e)
     }
   }, [props, formTitle])
 

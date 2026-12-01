@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { type ProColumns } from "@ant-design/pro-components";
 import { type ProFormColumnsType } from "@ant-design/pro-components";
 
@@ -28,6 +29,7 @@ export interface EasyProTableProps<T extends BaseRecord, Q extends BasePageQuery
 
   //列表中的操作
   actions?: ProColumns<T, ValueType> //自定义操作Action
+  extraActions?: (row: T) => ReactNode | ReactNode[] //在默认操作列中追加的自定义动作，不影响默认编辑/删除
   disableActions?: boolean //没有明确禁止，且有任意saveApi、delApi则添加actions。提供且为true，则明确要求关闭actions  
 
   delApi?: string, // 不提供则无删除按钮，删除Api， 如"/api/ad/admin/del" ，将自动再最后拼接id，最后拼接为："/api/ad/admin/del/{id}"
