@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import useBus, { type EventAction } from 'use-bus';
 
 import {
@@ -90,6 +90,17 @@ export function useEasyList<T extends BaseRecord, Q extends BasePageQuery = Base
     currentQueryRef.current = query ? { ...query } as Q : undefined;
     setRawQuery(query);
   }, [setRawQuery]);
+
+  // useCacheList needs setQuery to build wholeUrl. Initialize it here so every
+  // consumer gets a working list, not only EasyProTable (which used to do this).
+  const querySignature = JSON.stringify(initialQuery ?? {});
+  const initializedQueryRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const signature = listApi + '|' + querySignature;
+    if (initializedQueryRef.current === signature) return;
+    initializedQueryRef.current = signature;
+    setQuery(initialQuery);
+  }, [initialQuery, listApi, querySignature, setQuery]);
 
   const refreshFromCache = useCallback(() => {
     setUseCache(true);

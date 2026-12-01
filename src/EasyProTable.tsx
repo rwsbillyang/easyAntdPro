@@ -109,8 +109,7 @@ export const EasyProTable = <T extends BaseRecord, Q extends BasePageQuery = Bas
   const formRef = useRef<ProFormInstance>(undefined)
   useEffect(() => {
     formRef?.current?.setFieldsValue(currentQueryRef.current)//设置为上一次缓存的搜索form值
-    setQuery(currentQueryRef.current)
-  }, [currentQueryRef, setQuery])
+  }, [currentQueryRef])
 
 
   //if (EasyProConfig.EnableLog) console.log("isLoading=" + isLoading + ", current.query=" + JSON.stringify(current.query)+ ", list=" + JSON.stringify(list))
