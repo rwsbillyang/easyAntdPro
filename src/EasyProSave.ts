@@ -82,10 +82,11 @@ export function saveOne<T extends BaseRecord>(
 
   cachedFetchPromise<T, T>(saveApi, 'POST', transformedData)
     .then((data) => {
-      if (data) {
-        onOK(data)
-      } else {
+      if (data === undefined || data === null) {
         console.log("no data return after save")
+        getMessage().warn("no data return after save")
+      } else {
+        onOK(data)
       }
       return new Promise((resolve) => { resolve(true) });
     }).catch((err) => {
